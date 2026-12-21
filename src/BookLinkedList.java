@@ -1,10 +1,11 @@
 public class BookLinkedList {
     private static class Node {
-        private final Book book;
+        private Book book;
         private Node next;
 
         private Node(Book book) {
             this.book = book;
+            this.next = null;
         }
     }
 
@@ -37,6 +38,7 @@ public class BookLinkedList {
         }
 
         Node current = head;
+
         while (current != null) {
             if (current.book.getIsbn().equalsIgnoreCase(isbn.trim())) {
                 return current.book;
@@ -52,14 +54,17 @@ public class BookLinkedList {
             return false;
         }
 
-        if (head.book.getIsbn().equalsIgnoreCase(isbn.trim())) {
+        String key = isbn.trim();
+
+        if (head.book.getIsbn().equalsIgnoreCase(key)) {
             head = head.next;
             return true;
         }
 
         Node current = head;
+
         while (current.next != null) {
-            if (current.next.book.getIsbn().equalsIgnoreCase(isbn.trim())) {
+            if (current.next.book.getIsbn().equalsIgnoreCase(key)) {
                 current.next = current.next.next;
                 return true;
             }
@@ -71,11 +76,12 @@ public class BookLinkedList {
 
     public void displayAll() {
         if (head == null) {
-            System.out.println("Belum ada buku dalam inventori.");
+            System.out.println("Inventori kosong.");
             return;
         }
 
         System.out.println("ISBN | Title | Author | Status");
+
         Node current = head;
         while (current != null) {
             System.out.println(current.book);
