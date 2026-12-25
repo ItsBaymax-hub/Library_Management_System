@@ -175,6 +175,7 @@ public class Main {
 
         inventory.removeByIsbn(isbn);
         bookIndex.removeByIsbn(isbn);
+        recommendationService.removeBook(isbn);
 
         System.out.println("Buku berjaya dibuang daripada inventori dan BST.");
         System.out.println(

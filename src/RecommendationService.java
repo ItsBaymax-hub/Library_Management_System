@@ -1,72 +1,135 @@
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import java.util.Set;
 
 public class RecommendationService {
-    private BookGraph graph;
-    private BookBST bookBST;
+    private final BookGraph graph;
+    private final BookBST bookBST;
 
     public RecommendationService(BookBST bookBST) {
         this.graph = new BookGraph();
         this.bookBST = bookBST;
     }
 
-    // Rekod pinjaman -> membina hubungan User dan Book
+    // Rekod pinjaman sebagai hubungan User <-> Book.
     public void recordBorrow(String userName, String isbn) {
-        graph.addEdge("U:" + userName, "B:" + isbn);
+        if (userName == null || userName.trim().isEmpty()
+                || isbn == null || isbn.trim().isEmpty()) {
+            return;
+        }
+
+        graph.addEdge(
+                "U:" + userName.trim(),
+                "B:" + isbn.trim()
+        );
     }
 
-    // Rekod kategori -> membina hubungan Book dan Category (syarat 3.4)
+    // Rekod hubungan Book <-> Category.
     public void addBookCategory(String isbn, String category) {
-        graph.addEdge("B:" + isbn, "C:" + category);
+        if (isbn == null || isbn.trim().isEmpty()
+                || category == null || category.trim().isEmpty()) {
+            return;
+        }
+
+        graph.addEdge(
+                "B:" + isbn.trim(),
+                "C:" + category.trim()
+        );
     }
 
-    // ===== BFS dari pengguna -> senarai cadangan =====
+    // Buang vertex buku daripada graph apabila rekod buku dibuang.
+    public void removeBook(String isbn) {
+        if (isbn == null || isbn.trim().isEmpty()) {
+            return;
+        }
+
+        graph.removeVertex("B:" + isbn.trim());
+    }
+
+    // BFS dari user. Cadangan berada pada jarak 3:
+    // User -> Book -> Category -> Book yang berkaitan.
     public List<String> recommendFor(String userName) {
-        String start = "U:" + userName;
-        Map<String, Integer> distance = new HashMap<>();
-        Queue<String> queue = new LinkedList<>();
+        List<String> recommendations = new ArrayList<String>();
+
+        if (userName == null || userName.trim().isEmpty()) {
+            return recommendations;
+        }
+
+        String start = "U:" + userName.trim();
+
+        Map<String, Integer> distance = new HashMap<String, Integer>();
+        Queue<String> queue = new LinkedList<String>();
+
         queue.add(start);
         distance.put(start, 0);
 
         while (!queue.isEmpty()) {
             String current = queue.poll();
+
             for (String neighbor : graph.getNeighbors(current)) {
                 if (!distance.containsKey(neighbor)) {
-                    distance.put(neighbor, distance.get(current) + 1);
+                    distance.put(
+                            neighbor,
+                            distance.get(current) + 1
+                    );
                     queue.add(neighbor);
                 }
             }
         }
 
-        // Buku yang sudah dipinjam pengguna (jarak 1)
-        Set<String> myBooks = new HashSet<>();
-        for (String v : distance.keySet()) {
-            if (distance.get(v) == 1) {
-                myBooks.add(v);
+        Set<String> myBooks = new HashSet<String>();
+
+        for (Map.Entry<String, Integer> entry : distance.entrySet()) {
+            String vertex = entry.getKey();
+            int vertexDistance = entry.getValue();
+
+            if (vertexDistance == 1 && vertex.startsWith("B:")) {
+                myBooks.add(vertex);
             }
         }
 
-        // Cadangan = buku pada jarak 3 (melalui pengguna lain atau kategori sama)
-        List<String> recommendations = new ArrayList<>();
-        for (String v : distance.keySet()) {
-            if (distance.get(v) == 3 && v.startsWith("B:") && !myBooks.contains(v)) {
-                recommendations.add(v);
+        for (Map.Entry<String, Integer> entry : distance.entrySet()) {
+            String vertex = entry.getKey();
+            int vertexDistance = entry.getValue();
+
+            if (vertexDistance == 3
+                    && vertex.startsWith("B:")
+                    && !myBooks.contains(vertex)) {
+                recommendations.add(vertex);
             }
         }
+
         Collections.sort(recommendations);
         return recommendations;
     }
 
     public void displayRecommendations(String userName) {
-        List<String> recs = recommendFor(userName);
-        if (recs.isEmpty()) {
-            System.out.println("Tiada cadangan untuk " + userName + " buat masa ini.");
+        List<String> recommendations = recommendFor(userName);
+
+        if (recommendations.isEmpty()) {
+            System.out.println(
+                    "Tiada cadangan untuk " + userName + " buat masa ini."
+            );
             return;
         }
-        for (String vertex : recs) {
+
+        for (String vertex : recommendations) {
             String isbn = vertex.substring(2);
             Book book = bookBST.findByIsbn(isbn);
-            System.out.println("- " + (book != null
-                ? book.getTitle() + " (" + isbn + ")" : isbn));
+
+            if (book != null) {
+                System.out.println(
+                        "- " + book.getTitle() + " (" + isbn + ")"
+                );
+            } else {
+                System.out.println("- " + isbn);
+            }
         }
     }
 
