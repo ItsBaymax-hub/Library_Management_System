@@ -88,4 +88,24 @@ public class BookLinkedList {
             current = current.next;
         }
     }
+
+    public Book[] toArray() {
+        int count = 0;
+        Node current = head;
+
+        while (current != null) {
+            count++;
+            current = current.next;
+        }
+
+        Book[] books = new Book[count];
+        current = head;
+
+        for (int i = 0; i < count; i++) {
+            books[i] = current.book;
+            current = current.next;
+        }
+
+        return books;
+    }
 }

@@ -1,3 +1,4 @@
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -7,6 +8,9 @@ public class Main {
     private static final BookBST bookIndex = new BookBST();
     private static final BorrowQueue borrowQueue = new BorrowQueue();
 
+    private static final RecommendationService recommendationService =
+            new RecommendationService(bookIndex);
+
     public static void main(String[] args) {
         addSampleBooks();
         runMenu();
@@ -14,11 +18,24 @@ public class Main {
 
     private static void addSampleBooks() {
         addBookToSystem(
-                new Book("978001", "Data Structures", "A. Author"));
+                new Book("978001", "Data Structures", "A. Author"),
+                "Computing");
+
         addBookToSystem(
-                new Book("978002", "Java Basics", "B. Author"));
+                new Book("978002", "Java Basics", "B. Author"),
+                "Computing");
+
         addBookToSystem(
-                new Book("978003", "Algorithms", "C. Author"));
+                new Book("978003", "Algorithms", "C. Author"),
+                "Computing");
+
+        addBookToSystem(
+                new Book("978004", "The Sea", "D. Author"),
+                "Fiction");
+
+        addBookToSystem(
+                new Book("978005", "Island Stories", "E. Author"),
+                "Fiction");
     }
 
     private static void runMenu() {
@@ -34,6 +51,11 @@ public class Main {
             System.out.println("6. Papar queue pinjaman");
             System.out.println("7. Proses permintaan seterusnya");
             System.out.println("8. Pulangkan buku");
+            System.out.println("9. Bubble Sort buku mengikut ISBN");
+            System.out.println("10. Insertion Sort buku mengikut ISBN");
+            System.out.println("11. Binary Search buku mengikut ISBN");
+            System.out.println("12. Cadangan buku menggunakan BFS");
+            System.out.println("13. Papar graph");
             System.out.println("0. Keluar");
 
             int choice = readInt("Pilih menu: ");
@@ -63,6 +85,21 @@ public class Main {
                 case 8:
                     returnBookMenu();
                     break;
+                case 9:
+                    showBubbleSort();
+                    break;
+                case 10:
+                    showInsertionSort();
+                    break;
+                case 11:
+                    binarySearchMenu();
+                    break;
+                case 12:
+                    recommendationMenu();
+                    break;
+                case 13:
+                    recommendationService.displayGraph();
+                    break;
                 case 0:
                     running = false;
                     System.out.println("Terima kasih!");
@@ -77,11 +114,12 @@ public class Main {
         String isbn = readText("ISBN: ");
         String title = readText("Tajuk buku: ");
         String author = readText("Nama penulis: ");
+        String category = readText("Kategori buku: ");
 
         try {
             Book book = new Book(isbn, title, author);
 
-            if (addBookToSystem(book)) {
+            if (addBookToSystem(book, category)) {
                 System.out.println("Buku berjaya ditambah.");
             } else {
                 System.out.println("ISBN itu sudah wujud.");
@@ -91,7 +129,7 @@ public class Main {
         }
     }
 
-    private static boolean addBookToSystem(Book book) {
+    private static boolean addBookToSystem(Book book, String category) {
         if (bookIndex.findByIsbn(book.getIsbn()) != null) {
             return false;
         }
@@ -99,7 +137,15 @@ public class Main {
         boolean addedToList = inventory.add(book);
         boolean addedToBst = bookIndex.add(book);
 
-        return addedToList && addedToBst;
+        if (addedToList && addedToBst) {
+            recommendationService.addBookCategory(
+                    book.getIsbn(),
+                    category
+            );
+            return true;
+        }
+
+        return false;
     }
 
     private static void searchBookMenu() {
@@ -129,7 +175,12 @@ public class Main {
 
         inventory.removeByIsbn(isbn);
         bookIndex.removeByIsbn(isbn);
+
         System.out.println("Buku berjaya dibuang daripada inventori dan BST.");
+        System.out.println(
+                "Nota: hubungan buku dalam graph tidak dibuang oleh "
+                        + "RecommendationService semasa ini."
+        );
     }
 
     private static void addBorrowRequestMenu() {
@@ -144,7 +195,9 @@ public class Main {
         }
 
         try {
-            BorrowRequest request = new BorrowRequest(borrowerName, isbn);
+            BorrowRequest request =
+                    new BorrowRequest(borrowerName, isbn);
+
             borrowQueue.enqueue(request);
             System.out.println("Permintaan dimasukkan ke dalam queue.");
         } catch (IllegalArgumentException exception) {
@@ -156,7 +209,9 @@ public class Main {
         BorrowRequest request = borrowQueue.dequeue();
 
         if (request == null) {
-            System.out.println("Queue kosong. Tiada permintaan untuk diproses.");
+            System.out.println(
+                    "Queue kosong. Tiada permintaan untuk diproses."
+            );
             return;
         }
 
@@ -165,12 +220,25 @@ public class Main {
         Book book = bookIndex.findByIsbn(request.getIsbn());
 
         if (book == null) {
-            System.out.println("Permintaan ditolak: buku tiada dalam inventori.");
+            System.out.println(
+                    "Permintaan ditolak: buku tiada dalam inventori."
+            );
         } else if (!book.isAvailable()) {
-            System.out.println("Permintaan ditolak: buku sedang dipinjam.");
+            System.out.println(
+                    "Permintaan ditolak: buku sedang dipinjam."
+            );
         } else {
             book.setAvailable(false);
-            System.out.println("Pinjaman diluluskan. Status buku kini Borrowed.");
+
+            // Rekod hubungan peminjam-buku untuk graph cadangan.
+            recommendationService.recordBorrow(
+                    request.getBorrowerName(),
+                    request.getIsbn()
+            );
+
+            System.out.println(
+                    "Pinjaman diluluskan. Status buku kini Borrowed."
+            );
         }
     }
 
@@ -181,10 +249,86 @@ public class Main {
         if (book == null) {
             System.out.println("Buku tidak ditemui.");
         } else if (book.isAvailable()) {
-            System.out.println("Buku ini tidak direkodkan sebagai dipinjam.");
+            System.out.println(
+                    "Buku ini tidak direkodkan sebagai dipinjam."
+            );
         } else {
             book.setAvailable(true);
-            System.out.println("Buku berjaya dipulangkan. Status kini Available.");
+            System.out.println(
+                    "Buku berjaya dipulangkan. Status kini Available."
+            );
+        }
+    }
+
+    private static void showBubbleSort() {
+        Book[] books = inventory.toArray();
+
+        if (books.length == 0) {
+            System.out.println("Tiada buku untuk diisih.");
+            return;
+        }
+
+        BookSortingSearching.bubbleSort(books);
+
+        System.out.println("Bubble Sort — ISBN menaik:");
+        BookSortingSearching.displayBooks(books);
+    }
+
+    private static void showInsertionSort() {
+        Book[] books = inventory.toArray();
+
+        if (books.length == 0) {
+            System.out.println("Tiada buku untuk diisih.");
+            return;
+        }
+
+        BookSortingSearching.insertionSort(books);
+
+        System.out.println("Insertion Sort — ISBN menaik:");
+        BookSortingSearching.displayBooks(books);
+    }
+
+    private static void binarySearchMenu() {
+        String isbn = readText(
+                "Masukkan ISBN untuk Binary Search: "
+        );
+
+        // Binary Search memerlukan data disusun mengikut ISBN dahulu.
+        Book[] sortedBooks = inventory.toArray();
+        BookSortingSearching.insertionSort(sortedBooks);
+
+        int resultIndex =
+                BookSortingSearching.binarySearchByIsbn(
+                        sortedBooks,
+                        isbn
+                );
+
+        if (resultIndex == -1) {
+            System.out.println("Buku tidak ditemui.");
+        } else {
+            System.out.println(
+                    "Buku ditemui: " + sortedBooks[resultIndex]
+            );
+        }
+    }
+
+    private static void recommendationMenu() {
+        String userName = readText(
+                "Nama pengguna yang pernah meminjam buku: "
+        );
+
+        List<String> recommendations =
+                recommendationService.recommendFor(userName);
+
+        if (recommendations.isEmpty()) {
+            System.out.println(
+                    "Tiada cadangan untuk " + userName + " buat masa ini."
+            );
+        } else {
+            System.out.println(
+                    "Cadangan untuk " + userName + " (BFS):"
+            );
+            recommendationService.displayRecommendations(userName);
         }
     }
 
@@ -201,7 +345,9 @@ public class Main {
             try {
                 return Integer.parseInt(value);
             } catch (NumberFormatException exception) {
-                System.out.println("Sila masukkan nombor menu yang sah.");
+                System.out.println(
+                        "Sila masukkan nombor menu yang sah."
+                );
             }
         }
     }
